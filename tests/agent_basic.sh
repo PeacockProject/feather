@@ -81,6 +81,20 @@ if [ "$1" = "info" ] && [ "$2" = "big" ]; then
 	dd if=/dev/zero bs=1024 count=400 2>/dev/null | tr '\0' 'x'
 	exit 0
 fi
+if [ "$1" = "info" ] && [ "$2" = "umask" ]; then
+	echo "umask=$(umask)"
+	exit 0
+fi
+if [ "$1" = "info" ] && [ "$2" = "fds" ]; then
+	# The agent's listening/client sockets must not leak into ftr.
+	for fd in /proc/self/fd/*; do
+		target=$(readlink "$fd" 2>/dev/null) || continue
+		case "$target" in
+		socket:*) echo "inherited $target" ;;
+		esac
+	done
+	exit 0
+fi
 echo "stub $*"
 echo "db=$FTR_DB_ROOT"
 EOF
@@ -114,6 +128,18 @@ printf '%s\n' "$out" | grep -q '^stub upgrade foo$' || fail "upgrade foo output:
 client info big >"$TMP/big" || fail "large response failed"
 big_size=$(wc -c <"$TMP/big")
 [ "$big_size" -ge 400000 ] || fail "large response truncated ($big_size bytes)"
+
+# ftr must not inherit the agent's private socket-creation umask.
+want_umask=$(umask)
+out=$(client info umask) || fail "umask probe failed"
+printf '%s\n' "$out" | grep -q "^umask=$want_umask$" \
+	|| fail "ftr umask: got '$out', want umask=$want_umask"
+
+# ftr must not inherit the agent's listening/client sockets.
+out=$(client info fds) || fail "fd probe failed"
+if printf '%s\n' "$out" | grep -q '^inherited socket:'; then
+	fail "ftr inherited an agent socket: $out"
+fi
 
 # ----------------------------------------------------------------
 # Validation

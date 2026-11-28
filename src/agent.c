@@ -379,7 +379,7 @@ static int run_ftr(const char *verb, char **args, size_t n_args,
 	envp[4] = (char *)"LANG=C";
 	envp[5] = NULL;
 
-	if (pipe(pipefd) != 0) {
+	if (pipe2(pipefd, O_CLOEXEC) != 0) {
 		snprintf(errbuf, errbufsz, "pipe: %s", strerror(errno));
 		return -1;
 	}
@@ -644,6 +644,7 @@ int main(void)
 	const char *socket_path = env_or("FTR_AGENT_SOCKET", AGENT_SOCKET);
 	struct sockaddr_un addr;
 	struct sigaction sa;
+	mode_t old_umask;
 	int rc = 0;
 
 	signal(SIGPIPE, SIG_IGN);
@@ -665,9 +666,10 @@ int main(void)
 
 	/* bind(2) applies the umask to the socket inode. Start private, then
 	 * chmod to 0660 below. Set this after ensure_parent() so the socket
-	 * directory keeps its 0755 traversal bits. */
-	umask(0077);
-	g_listen = socket(AF_UNIX, SOCK_STREAM, 0);
+	 * directory keeps its 0755 traversal bits, and restore it afterwards:
+	 * ftr inherits this mask and would otherwise install files 0600/0700. */
+	old_umask = umask(0077);
+	g_listen = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
 	if (g_listen < 0) {
 		agent_log("socket: %s", strerror(errno));
 		return 1;
@@ -695,6 +697,7 @@ int main(void)
 	if (chmod(socket_path, 0660) != 0) {
 		agent_log("chmod %s: %s", socket_path, strerror(errno));
 	}
+	umask(old_umask);
 	if (listen(g_listen, 16) != 0) {
 		agent_log("listen: %s", strerror(errno));
 		close(g_listen);
@@ -705,7 +708,7 @@ int main(void)
 
 	agent_log("listening on %s (gid %d)", socket_path, AGENT_ADMIN_GID);
 	while (!g_stop) {
-		int cfd = accept(g_listen, NULL, NULL);
+		int cfd = accept4(g_listen, NULL, NULL, SOCK_CLOEXEC);
 		if (cfd < 0) {
 			if (g_stop || errno == EBADF) {
 				break;
