@@ -9,7 +9,7 @@
  * Validation rules (phase 4):
  *   - [package].name           required, non-empty string
  *   - [package].version        required, non-empty string
- *   - [install].layout         required, one of peacock|app|compat|system
+ *   - [install].layout         required, one of app|compat|system|meta
  *   - everything else optional
  *
  * Strings retrieved via tomlc99's `_in` accessors are heap-allocated
@@ -189,9 +189,6 @@ static int take_capability_table(toml_table_t *root, const char *tablename,
 
 static ftr_layout_t parse_layout(const char *s)
 {
-	if (strcmp(s, "peacock") == 0) {
-		return FTR_LAYOUT_PEACOCK;
-	}
 	if (strcmp(s, "app") == 0) {
 		return FTR_LAYOUT_APP;
 	}
@@ -214,7 +211,6 @@ static ftr_layout_t parse_layout(const char *s)
 const char *ftr_layout_name(ftr_layout_t l)
 {
 	switch (l) {
-	case FTR_LAYOUT_PEACOCK: return "peacock";
 	case FTR_LAYOUT_APP:     return "app";
 	case FTR_LAYOUT_COMPAT:  return "compat";
 	case FTR_LAYOUT_SYSTEM:  return "system";
@@ -227,7 +223,6 @@ const char *ftr_layout_name(ftr_layout_t l)
 const char *ftr_layout_default_prefix(ftr_layout_t l)
 {
 	switch (l) {
-	case FTR_LAYOUT_PEACOCK: return "/peacock";
 	case FTR_LAYOUT_APP:     return "/apps";
 	case FTR_LAYOUT_COMPAT:  return "/compat";
 	case FTR_LAYOUT_SYSTEM:  return "/";
@@ -292,7 +287,9 @@ int ftr_manifest_load(const char *path, ftr_manifest *out,
 	if (out->layout == FTR_LAYOUT_UNKNOWN) {
 		set_err(errbuf, errbufsz,
 		        "[install].layout = \"%s\" — must be one of "
-		        "peacock|app|compat|system|meta", layout_str);
+		        "app|compat|system|meta (\"peacock\" was removed; "
+		        "use \"system\" and install at the final path)",
+		        layout_str);
 		free(layout_str);
 		goto fail;
 	}

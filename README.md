@@ -4,10 +4,11 @@
 
 PeacockOS is the **base layer** and owns the root filesystem. feather installs
 and manages the base-layer packages: `layout = "system"` packages land in the
-base rootfs (`/`), `layout = "peacock"` packages under `/peacock`, `layout =
-"app"` packages under `/apps/<name>`, and `layout = "compat"` shims under
-`/compat/<runtime>`. Per-app state lives under `/data`. `layout = "meta"`
-packages carry only dependencies and hooks.
+base rootfs (`/`), `layout = "app"` packages under `/apps/<name>`, and
+`layout = "compat"` shims under `/compat/<runtime>`. Per-app state lives under
+`/data`. `layout = "meta"` packages carry only dependencies and hooks.
+`layout = "peacock"` was retired when the base became the root filesystem;
+platform packages now use `layout = "system"` and install at their final path.
 
 A conventional distro (Arch, Debian, Alpine, Fedora, Void, Kali, openSUSE, ...)
 is installed as a *flavor* under `/flavors/<flavor>` and entered as a namespaced
@@ -21,8 +22,8 @@ package manager. The on-device installer uses the flavor's signed
 This repo is the C source for the `ftr` binary. Release builds are static
 against musl (the `peacock-ports` port uses `zig cc -target ...-linux-musl`),
 so `ftr` runs on the base, in PRP, and inside a flavor's chroot without a libc
-dependency. `make install` defaults to `/peacock/bin/ftr`; the
-`peacock-ports` feather port installs it at `/usr/bin/ftr` in the base rootfs.
+dependency. `make install` defaults to `/usr/bin/ftr`; the
+`peacock-ports` feather port installs it there in the base rootfs.
 
 ## How it fits in
 
@@ -39,7 +40,6 @@ dependency. `make install` defaults to `/peacock/bin/ftr`; the
    ftr (this binary)        on-device install / upgrade / remove
        │
        ├─ /                  system layout: kernel, firmware, base daemons
-       ├─ /peacock/...       Peacock platform layer
        ├─ /apps/<name>/      per-app prefixes
        ├─ /compat/<rt>/      alternate-runtime rootfs slices
        ├─ /data/<pkg>/       per-app persistent state
@@ -133,9 +133,9 @@ peacock-install ...     unprivileged L2 client; copied into each flavor
 
 Global flags: `--help` / `-h`, `--version` / `-V`. Install-time flags include
 `--root <path>` (overlay `layout = "system"` files into a target root),
-`--peacock-prefix` / `--apps-prefix` / `--compat-prefix` / `--data-prefix`
-(prefix overrides), and `--allow-unsigned` (only valid for
-`ftr install ./local.feather`; rejected when the source is a configured repo).
+`--apps-prefix` / `--compat-prefix` / `--data-prefix` (prefix overrides), and
+`--allow-unsigned` (only valid for `ftr install ./local.feather`; rejected
+when the source is a configured repo).
 
 ## Quick start
 

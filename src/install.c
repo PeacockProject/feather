@@ -6,7 +6,7 @@
  *   1. mkdtemp /tmp/feather-install-XXXXXX
  *   2. shell out to `tar -xzf <archive> -C <tmpdir>`
  *   3. parse <tmpdir>/manifest.toml
- *   4. resolve the install prefix from layout (peacock|system|app|compat)
+ *   4. resolve the install prefix from layout (system|app|compat|meta)
  *   5. run hooks/pre-install.sh if present
  *   6. walk <tmpdir>/files/ and copy every regular file + symlink
  *      + dir into <prefix>/, recording each path (relative to the
@@ -441,24 +441,16 @@ int ftr_install_local(const char *archive_path,
 
 	/* Resolve the install prefix from manifest layout + CLI overrides.
 	 *
-	 *   peacock : <peacock-prefix>             (default /peacock)
-	 *   app     : <apps-prefix>/<package-name> (default /apps/<name>)
-	 *   compat  : <compat-prefix>/<runtime>    (default /compat/<runtime>)
+	 *   system  : <root> or "/"                  (default /)
+	 *   app     : <apps-prefix>/<package-name>   (default /apps/<name>)
+	 *   compat  : <compat-prefix>/<runtime>      (default /compat/<runtime>)
+	 *   meta    : no files; prefix is hook-only
 	 *
 	 * For app/compat we materialise a heap path; tracked in
 	 * resolved_prefix so out: frees it.
 	 */
 	prefix = NULL;
 	switch (m.layout) {
-	case FTR_LAYOUT_PEACOCK:
-		if (opts && opts->peacock_prefix) {
-			prefix = opts->peacock_prefix;
-		} else if (m.prefix && *m.prefix) {
-			prefix = m.prefix;
-		} else {
-			prefix = ftr_layout_default_prefix(FTR_LAYOUT_PEACOCK);
-		}
-		break;
 	case FTR_LAYOUT_APP: {
 		const char *base = (opts && opts->apps_prefix)
 		                   ? opts->apps_prefix

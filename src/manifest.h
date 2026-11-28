@@ -2,10 +2,10 @@
  * manifest.h — feather package manifest parser.
  *
  * A .feather archive embeds `manifest.toml` describing the package's
- * identity (name, version), runtime, install layout (peacock | app |
- * compat | system), capabilities it provides, and packages it
- * conflicts with. Phase 4 implements the parser against the vendored
- * tomlc99 reader at src/vendor/.
+ * identity (name, version), runtime, install layout (app | compat |
+ * system | meta), capabilities it provides, and packages it conflicts
+ * with. Phase 4 implements the parser against the vendored tomlc99
+ * reader at src/vendor/.
  *
  * Owned strings on the manifest struct live until ftr_manifest_free()
  * is called. Callers should not mutate them; treat them as `const`.
@@ -17,8 +17,7 @@
 #include <stddef.h>
 
 typedef enum {
-	FTR_LAYOUT_PEACOCK = 0,
-	FTR_LAYOUT_APP,
+	FTR_LAYOUT_APP = 0,
 	FTR_LAYOUT_COMPAT,
 	FTR_LAYOUT_SYSTEM,
 	FTR_LAYOUT_META,    /* metapackage: no files/ tree, only depends + hooks */
@@ -73,7 +72,7 @@ int ftr_manifest_load(const char *path, ftr_manifest *out,
  */
 void ftr_manifest_free(ftr_manifest *m);
 
-/* Map an ftr_layout_t back to its canonical string ("peacock", etc.). */
+/* Map an ftr_layout_t back to its canonical string ("system", etc.). */
 const char *ftr_layout_name(ftr_layout_t l);
 
 /* Default install prefix for a given layout. For FTR_LAYOUT_APP the

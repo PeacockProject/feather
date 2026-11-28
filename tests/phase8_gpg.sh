@@ -79,7 +79,7 @@ name = "peacock-shell-stub"
 version = "0.1.0"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 echo "#!/bin/sh" >"$P/files/bin/peacock-shell-stub"
 chmod +x "$P/files/bin/peacock-shell-stub"
@@ -95,7 +95,7 @@ write_index() {
 		printf '[[package]]\n'
 		printf 'name = "peacock-shell-stub"\n'
 		printf 'version = "0.1.0"\n'
-		printf 'layout = "peacock"\n'
+		printf 'layout = "system"\n'
 		printf 'archive = "peacock-shell-stub-0.1.0.feather"\n'
 		printf 'sha256 = "%s"\n' "$sha"
 		printf 'size = %s\n\n' "$size"
@@ -127,7 +127,7 @@ echo "$out" | grep -q "synced: peacock-stable (gpg-verified)" \
 # install → package minisign-verified
 # ----------------------------------------------------------------
 echo "phase8: --- ftr install (package via minisign) ---"
-out=$("$FTR" install --peacock-prefix "$PFX" peacock-shell-stub 2>&1) \
+out=$("$FTR" install --root "$PFX" peacock-shell-stub 2>&1) \
 	|| fail "install failed: $out"
 echo "$out" | grep -q "installed: peacock-shell-stub-0.1.0 (verified by $KEY_ID)" \
 	|| fail "expected minisign-verified install, got: $out"

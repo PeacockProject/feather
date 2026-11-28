@@ -54,7 +54,7 @@ version = "0.1.0"
 description = "package trusted purely via the keyring"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 echo '#!/bin/sh' >"$P/files/bin/keyring-pkg"; chmod +x "$P/files/bin/keyring-pkg"
 ( cd "$P" && tar -czf "$REPO/keyring-pkg-0.1.0.feather" manifest.toml files )
@@ -65,7 +65,7 @@ SIZE=$(stat -c '%s' "$REPO/keyring-pkg-0.1.0.feather")
 {
 	printf '[repo]\nname = "peacock-stable"\n\n'
 	printf '[[package]]\nname = "keyring-pkg"\nversion = "0.1.0"\n'
-	printf 'layout = "peacock"\narchive = "keyring-pkg-0.1.0.feather"\n'
+	printf 'layout = "system"\narchive = "keyring-pkg-0.1.0.feather"\n'
 	printf 'sha256 = "%s"\nsize = %s\n' "$SHA" "$SIZE"
 } >"$REPO/index.toml"
 sign "$REPO/index.toml"
@@ -105,7 +105,7 @@ esac
 
 # --- install also verifies via the keyring ---
 echo "phase10: --- ftr install (trust via keyring) ---"
-out=$("$FTR" install --peacock-prefix "$PREFIX" keyring-pkg 2>&1) || fail "install: $out"
+out=$("$FTR" install --root "$PREFIX" keyring-pkg 2>&1) || fail "install: $out"
 case "$out" in
 	*"installed: keyring-pkg-0.1.0 (verified by $KEY_ID)"*) ;;
 	*) fail "expected verified install, got: $out" ;;

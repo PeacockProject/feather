@@ -43,7 +43,7 @@ const char *ftr_db_root(void);
  *                       into the DB.
  *   hooks_src_dir     : optional path to the unpacked hooks/ dir.
  *                       NULL or non-existent => skip.
- *   files / n_files   : paths relative to / (e.g. "peacock/bin/foo").
+ *   files / n_files   : paths relative to / (e.g. "usr/bin/foo").
  *
  * Returns 0 on success, -1 on failure (diagnostic on stderr). */
 int ftr_db_record(const char *name, const char *version,

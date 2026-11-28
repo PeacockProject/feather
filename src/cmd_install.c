@@ -10,7 +10,6 @@
  * to the local-install path.
  *
  * Options:
- *   --peacock-prefix <path>   override /peacock
  *   --apps-prefix <path>      override /apps
  *   --compat-prefix <path>    override /compat
  *   --data-prefix <path>      override /data (reserved; phase 5)
@@ -52,7 +51,6 @@ static void print_help(void)
 	printf("    in automatically.\n");
 	printf("\n");
 	printf("Options:\n");
-	printf("  --peacock-prefix <path>   override /peacock prefix\n");
 	printf("  --apps-prefix <path>      override /apps prefix\n");
 	printf("  --compat-prefix <path>    override /compat prefix\n");
 	printf("  --root <path>             layout=system: overlay into <path>/ (build chroot)\n");
@@ -405,14 +403,7 @@ int cmd_install(int argc, char **argv)
 			print_help();
 			return 0;
 		}
-		if (strcmp(a, "--peacock-prefix") == 0) {
-			if (++i >= argc) {
-				err_log("install: --peacock-prefix needs an "
-				        "argument");
-				return 2;
-			}
-			opts.peacock_prefix = argv[i];
-		} else if (strcmp(a, "--apps-prefix") == 0) {
+		if (strcmp(a, "--apps-prefix") == 0) {
 			if (++i >= argc) {
 				err_log("install: --apps-prefix needs an "
 				        "argument");

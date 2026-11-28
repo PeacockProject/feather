@@ -21,13 +21,12 @@
 /* ---------------------------------------------------------------- *
  * Filesystem namespaces owned by feather.
  *
- * The base distro (Arch/Debian/Alpine) owns /usr, /etc, /var, /home.
- * Feather writes only within the paths below (plus /etc/feather/,
- * /var/lib/feather/).
+ * The Peacock base layer owns /usr, /etc, and /var. Feather writes
+ * system packages there and keeps app/compat/data overlays in the
+ * paths below (plus /etc/feather/ and /var/lib/feather/).
  * ---------------------------------------------------------------- */
 
 #define FTR_DB_ROOT         "/var/lib/feather"
-#define FTR_PEACOCK_PREFIX  "/peacock"
 #define FTR_APPS_PREFIX     "/apps"
 #define FTR_COMPAT_PREFIX   "/compat"
 #define FTR_DATA_PREFIX     "/data"

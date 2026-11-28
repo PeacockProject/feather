@@ -129,7 +129,7 @@ static int remove_one(const char *name)
 
 	/* Heuristic: FEATHER_PREFIX for hooks is the leading "/<dir>"
 	 * of the first recorded file, e.g. "/peacock" for paths like
-	 * "peacock/bin/foo". Used for env, not for any real path
+	 * "usr/bin/foo". Used for env, not for any real path
 	 * arithmetic. */
 	if (entry.n_files > 0) {
 		const char *p = entry.files[0];

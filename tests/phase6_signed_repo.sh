@@ -112,7 +112,7 @@ case "\$1" in
 install|upgrade)
 	verb=\$1
 	shift
-	exec "$FTR_ABS" "\$verb" --peacock-prefix "$PEACOCK_PREFIX" "\$@"
+	exec "$FTR_ABS" "\$verb" --root "$PEACOCK_PREFIX" "\$@"
 	;;
 *)
 	exec "$FTR_ABS" "\$@"
@@ -175,7 +175,7 @@ description = "Stub peacock shell — signed"
 runtime = "peacock"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 cat >"$P1/files/bin/peacock-shell-stub" <<'EOF'
 #!/bin/sh
@@ -196,7 +196,7 @@ description = "Stub peacock tool — signed"
 runtime = "peacock"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 cat >"$P2/files/bin/peacock-tool-stub" <<'EOF'
 #!/bin/sh
@@ -228,7 +228,7 @@ write_index() {
 			printf 'version = "%s"\n' "$version"
 			printf 'description = "%s"\n' "$desc"
 			printf 'runtime = "peacock"\n'
-			printf 'layout = "peacock"\n'
+			printf 'layout = "system"\n'
 			printf 'archive = "%s"\n' "$arch"
 			printf 'sha256 = "%s"\n' "$sha"
 			printf 'size = %s\n\n' "$size"
@@ -264,7 +264,7 @@ esac
 	|| fail "index.toml.sig not synced"
 
 echo "phase6: --- ftr install peacock-shell-stub ---"
-out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" \
+out=$("$FTR" install --root "$PEACOCK_PREFIX" \
 	peacock-shell-stub 2>&1) \
 	|| fail "ftr install exited non-zero: $out"
 printf '%s\n' "$out"
@@ -319,7 +319,7 @@ sed -i "s/^sha256 = \".*\" *$/sha256 = \"PLACEHOLDER\"/" "$REPO_ROOT/index.toml"
 		printf 'version = "%s"\n' "$version"
 		printf 'description = "%s"\n' "$desc"
 		printf 'runtime = "peacock"\n'
-		printf 'layout = "peacock"\n'
+		printf 'layout = "system"\n'
 		printf 'archive = "%s"\n' "$arch"
 		printf 'sha256 = "%s"\n' "$sha"
 		printf 'size = %s\n\n' "$size"
@@ -329,7 +329,7 @@ sign_file "$REPO_ROOT/index.toml"   # re-sign index (legit)
 "$FTR" sync >/dev/null
 
 set +e
-out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" \
+out=$("$FTR" install --root "$PEACOCK_PREFIX" \
 	peacock-tool-stub 2>&1)
 rc=$?
 set -e
@@ -355,7 +355,7 @@ cp "$WORK/tool-original.feather" \
 	"$REPO_ROOT/peacock-tool-stub-0.1.0.feather"
 write_index   # rebuilds + re-signs against the restored archive
 "$FTR" sync >/dev/null
-out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" \
+out=$("$FTR" install --root "$PEACOCK_PREFIX" \
 	peacock-tool-stub 2>&1) || fail "post-restore install failed: $out"
 case "$out" in
 	*"installed: peacock-tool-stub-0.1.0 (verified by $KEY_ID)"*) ;;
@@ -402,14 +402,14 @@ version = "0.1.0"
 description = "Local archive with no sidecar .sig"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 echo "echo local" >"$LOCAL_DIR/files/bin/local-only"
 chmod +x "$LOCAL_DIR/files/bin/local-only"
 ( cd "$LOCAL_DIR" && tar -czf "$WORK/local-only-0.1.0.feather" \
 	manifest.toml files )
 
-out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" \
+out=$("$FTR" install --root "$PEACOCK_PREFIX" \
 	"$WORK/local-only-0.1.0.feather" 2>&1) \
 	|| fail "local-unsigned install should succeed, got rc=$?: $out"
 case "$out" in
@@ -436,7 +436,7 @@ cp "$WORK/local-only-0.1.0.feather.sig" "$WORK/local-mismatch.feather.sig"
 
 # Without --allow-unsigned: must fail.
 set +e
-out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" \
+out=$("$FTR" install --root "$PEACOCK_PREFIX" \
 	"$WORK/local-mismatch.feather" 2>&1)
 rc=$?
 set -e
@@ -447,7 +447,7 @@ case "$out" in
 esac
 
 # With --allow-unsigned: must succeed + print WARN.
-out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" --allow-unsigned \
+out=$("$FTR" install --root "$PEACOCK_PREFIX" --allow-unsigned \
 	"$WORK/local-mismatch.feather" 2>&1) \
 	|| fail "local --allow-unsigned should succeed: $out"
 case "$out" in
@@ -484,7 +484,7 @@ dd if=/dev/zero of="$REPO_ROOT/peacock-tool-stub-0.1.0.feather" \
 		printf 'version = "%s"\n' "$version"
 		printf 'description = "%s"\n' "$desc"
 		printf 'runtime = "peacock"\n'
-		printf 'layout = "peacock"\n'
+		printf 'layout = "system"\n'
 		printf 'archive = "%s"\n' "$arch"
 		printf 'sha256 = "%s"\n' "$sha"
 		printf 'size = %s\n\n' "$size"
@@ -493,7 +493,7 @@ dd if=/dev/zero of="$REPO_ROOT/peacock-tool-stub-0.1.0.feather" \
 sign_file "$REPO_ROOT/index.toml"
 "$FTR" sync >/dev/null
 set +e
-out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" --allow-unsigned \
+out=$("$FTR" install --root "$PEACOCK_PREFIX" --allow-unsigned \
 	peacock-tool-stub 2>&1)
 rc=$?
 set -e

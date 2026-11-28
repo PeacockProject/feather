@@ -35,7 +35,7 @@ build_pkg() {  # name depends-line
 	{
 		printf '[package]\nname = "%s"\nversion = "0.1.0"\n' "$name"
 		[ -n "$dep" ] && printf '%s\n' "$dep"
-		printf '\n[install]\nlayout = "peacock"\n'
+		printf '\n[install]\nlayout = "system"\n'
 	} >"$stage/manifest.toml"
 	echo "#!/bin/sh" >"$stage/files/bin/$name"; chmod +x "$stage/files/bin/$name"
 	( cd "$stage" && tar -czf "$REPO/$name-0.1.0.feather" manifest.toml files )
@@ -53,7 +53,7 @@ echo "phase9: --- generated index.toml ---"
 cat "$REPO/index.toml"
 grep -q 'depends = \["base-a"\]' "$REPO/index.toml" || fail "depends not emitted"
 grep -q 'arch = "aarch64test"' "$REPO/index.toml" || fail "arch not emitted"
-grep -q 'layout = "peacock"' "$REPO/index.toml" || fail "layout not emitted"
+grep -q 'layout = "system"' "$REPO/index.toml" || fail "layout not emitted"
 grep -q '^sha256 = "' "$REPO/index.toml" || fail "sha256 not emitted"
 
 sign "$REPO/index.toml"
@@ -67,7 +67,7 @@ EOF
 "$FTR" sync >/dev/null || fail "sync of generated index failed"
 
 # Install base-b for the matching arch → base-a must be pulled in first.
-out=$("$FTR" install --peacock-prefix "$PFX" --arch aarch64test base-b 2>&1) \
+out=$("$FTR" install --root "$PFX" --arch aarch64test base-b 2>&1) \
 	|| fail "install base-b failed: $out"
 printf '%s\n' "$out"
 echo "$out" | grep -q "install: 2 package(s): base-a base-b" \

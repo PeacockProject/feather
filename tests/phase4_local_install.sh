@@ -1,9 +1,9 @@
 #!/bin/sh
 # phase4_local_install.sh — round-trip test for local .feather
-# install + remove (layout=peacock).
+# install + remove (layout=system).
 #
 # Builds a tiny .feather archive on the fly, installs it into a
-# sandbox prefix (--peacock-prefix) with a sandbox DB ($FTR_DB_ROOT),
+# sandbox prefix (--root) with a sandbox DB ($FTR_DB_ROOT),
 # verifies the files appeared and the DB lists the package, then
 # removes it and verifies cleanup.
 #
@@ -43,7 +43,7 @@ fail() {
 }
 
 # ----------------------------------------------------------------
-# build a tiny .feather archive: layout=peacock
+# build a tiny .feather archive: layout=system
 # ----------------------------------------------------------------
 STAGE_OK="$WORK/stage-ok"
 mkdir -p "$STAGE_OK/files/bin" \
@@ -59,8 +59,7 @@ flavor = ["arch", "debian", "alpine"]
 runtime = "peacock"
 
 [install]
-layout = "peacock"
-prefix = "/peacock"
+layout = "system"
 
 [provides]
 peacock-shell = "0.1"
@@ -89,7 +88,7 @@ ARCHIVE_OK="$WORK/peacock-shell-stub.feather"
 # round trip: install
 # ----------------------------------------------------------------
 echo "phase4: --- install round trip ---"
-inst_out=$("$FTR" install --peacock-prefix "$PREFIX_SANDBOX" \
+inst_out=$("$FTR" install --root "$PREFIX_SANDBOX" \
                           "$ARCHIVE_OK" 2>&1) || {
 	rc=$?
 	printf '%s\n' "$inst_out"
@@ -179,7 +178,7 @@ ARCHIVE_BAD="$WORK/bad-stub.feather"
 ( cd "$STAGE_BAD" && tar -czf "$ARCHIVE_BAD" manifest.toml files )
 
 set +e
-bad_out=$("$FTR" install --peacock-prefix "$PREFIX_SANDBOX" \
+bad_out=$("$FTR" install --root "$PREFIX_SANDBOX" \
                          "$ARCHIVE_BAD" 2>&1)
 bad_rc=$?
 set -e

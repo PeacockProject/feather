@@ -57,7 +57,7 @@ name = "$name"
 version = "$ver"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 	echo "#!/bin/sh" >"$stage/files/bin/$name"
 	chmod +x "$stage/files/bin/$name"
@@ -107,10 +107,10 @@ emit_entry() {  # name ver extra_lines...
 {
 	printf '[repo]\n'
 	printf 'name = "peacock-stable"\n\n'
-	emit_entry base-a     0.1.0 'layout = "peacock"'
-	emit_entry base-b     0.1.0 'layout = "peacock"' 'depends = ["base-a"]'
-	emit_entry conflictor 0.1.0 'layout = "peacock"' 'conflicts = ["base-b"]'
-	emit_entry archpkg    0.1.0 'layout = "peacock"' 'arch = "aarch64test"'
+	emit_entry base-a     0.1.0 'layout = "system"'
+	emit_entry base-b     0.1.0 'layout = "system"' 'depends = ["base-a"]'
+	emit_entry conflictor 0.1.0 'layout = "system"' 'conflicts = ["base-b"]'
+	emit_entry archpkg    0.1.0 'layout = "system"' 'arch = "aarch64test"'
 	emit_entry prp-meta   0.1.0 'layout = "meta"'    'depends = ["base-b"]'
 } >"$REPO/index.toml"
 sign_file "$REPO/index.toml"
@@ -128,7 +128,7 @@ EOF
 # 1. metapackage pulls transitive deps, deps-first
 # ----------------------------------------------------------------
 echo "phase7: --- install prp-meta (deps: base-a -> base-b -> prp-meta) ---"
-out=$("$FTR" install --peacock-prefix "$PFX" prp-meta 2>&1) \
+out=$("$FTR" install --root "$PFX" prp-meta 2>&1) \
 	|| fail "install prp-meta failed: $out"
 printf '%s\n' "$out"
 # topological order: base-a before base-b before prp-meta
@@ -139,7 +139,7 @@ echo "$out" | grep -q "install: 3 package(s): base-a base-b prp-meta" \
 [ -d "$DB/local/prp-meta-0.1.0" ] || fail "metapackage not recorded in DB"
 
 # Re-installing an already-satisfied dep alone is a no-op.
-out=$("$FTR" install --peacock-prefix "$PFX" base-a 2>&1) || fail "reinstall base-a failed"
+out=$("$FTR" install --root "$PFX" base-a 2>&1) || fail "reinstall base-a failed"
 # base-a is an explicit target → reprocessed (not 'nothing to do'); fine either way.
 
 # ----------------------------------------------------------------
@@ -147,7 +147,7 @@ out=$("$FTR" install --peacock-prefix "$PFX" base-a 2>&1) || fail "reinstall bas
 # ----------------------------------------------------------------
 echo "phase7: --- install conflictor (conflicts base-b) must fail ---"
 set +e
-out=$("$FTR" install --peacock-prefix "$PFX" conflictor 2>&1)
+out=$("$FTR" install --root "$PFX" conflictor 2>&1)
 rc=$?
 set -e
 [ "$rc" -ne 0 ] || fail "conflictor install should have failed (conflicts installed base-b)"
@@ -160,14 +160,14 @@ printf '%s\n' "$out"
 # ----------------------------------------------------------------
 echo "phase7: --- arch filter ---"
 set +e
-out=$("$FTR" install --peacock-prefix "$PFX" --arch x86test archpkg 2>&1)
+out=$("$FTR" install --root "$PFX" --arch x86test archpkg 2>&1)
 rc=$?
 set -e
 [ "$rc" -ne 0 ] || fail "archpkg should not resolve for the wrong arch"
 echo "$out" | grep -q "cannot resolve dependency 'archpkg'" \
 	|| fail "expected arch-filtered resolve failure, got: $out"
 
-out=$("$FTR" install --peacock-prefix "$PFX" --arch aarch64test archpkg 2>&1) \
+out=$("$FTR" install --root "$PFX" --arch aarch64test archpkg 2>&1) \
 	|| fail "archpkg should install for its arch: $out"
 [ -x "$PFX/bin/archpkg" ] || fail "archpkg not installed for matching arch"
 

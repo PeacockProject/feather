@@ -32,9 +32,9 @@ static void print_help(void)
 	printf("considered.\n");
 	printf("\n");
 	printf("Options:\n");
-	printf("  --peacock-prefix <path>   override /peacock prefix\n");
 	printf("  --apps-prefix <path>      override /apps prefix\n");
 	printf("  --compat-prefix <path>    override /compat prefix\n");
+	printf("  --root <path>             layout=system: overlay into <path>/\n");
 	printf("  -h, --help                show this help\n");
 	printf("\n");
 	printf("Phase 4b: re-invokes the install path on each upgrade\n");
@@ -146,14 +146,7 @@ int cmd_upgrade(int argc, char **argv)
 			print_help();
 			return 0;
 		}
-		if (strcmp(a, "--peacock-prefix") == 0) {
-			if (++ai >= argc) {
-				err_log("upgrade: --peacock-prefix needs an "
-				        "argument");
-				return 2;
-			}
-			opts.peacock_prefix = argv[ai];
-		} else if (strcmp(a, "--apps-prefix") == 0) {
+		if (strcmp(a, "--apps-prefix") == 0) {
 			if (++ai >= argc) {
 				err_log("upgrade: --apps-prefix needs an "
 				        "argument");
@@ -167,6 +160,12 @@ int cmd_upgrade(int argc, char **argv)
 				return 2;
 			}
 			opts.compat_prefix = argv[ai];
+		} else if (strcmp(a, "--root") == 0) {
+			if (++ai >= argc) {
+				err_log("upgrade: --root needs an argument");
+				return 2;
+			}
+			opts.root = argv[ai];
 		} else if (a[0] == '-' && a[1] != '\0') {
 			err_log("upgrade: unknown option '%s'", a);
 			return 2;

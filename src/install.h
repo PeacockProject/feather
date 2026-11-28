@@ -8,11 +8,11 @@
  *   ├── files/                mandatory — tree to overlay onto the prefix
  *   └── hooks/                optional — pre/post-install + pre/post-remove
  *
- * Supported layouts: `peacock` (-> /peacock), `system` (-> /, or a
- * build chroot via opts->root, used by the Peacock build to install a
- * package's files into a chroot), `app` (-> <apps-prefix>/<name>, default
- * /apps/<name>) and `compat` (-> <compat-prefix>/<runtime>, default
- * /compat/<runtime>; requires [package].runtime).
+ * Supported layouts: `system` (-> /, or a build chroot via opts->root,
+ * used by the Peacock build to install a package's files into a chroot),
+ * `app` (-> <apps-prefix>/<name>, default /apps/<name>), `compat`
+ * (-> <compat-prefix>/<runtime>, default /compat/<runtime>; requires
+ * [package].runtime), and `meta` (no files, dependencies/hooks only).
  *
  * Rollback on partial-install failure is *not* in scope for phase 4
  * (documented in `ftr install --help`); leftover state must be
@@ -24,9 +24,8 @@
 
 typedef struct {
 	/* Override the install prefix for each layout. NULL = use the
-	 * layout's default (e.g. "/peacock" for peacock). Tests set
-	 * these to mktemp'd sandbox dirs. */
-	const char *peacock_prefix;
+	 * layout's default (e.g. "/apps" for app). Tests set these to
+	 * mktemp'd sandbox dirs. */
 	const char *apps_prefix;
 	const char *compat_prefix;
 	const char *data_prefix;

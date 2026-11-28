@@ -17,7 +17,7 @@
 #
 #   make install PREFIX=/usr DESTDIR=/tmp/stage
 
-PREFIX  ?= /peacock
+PREFIX  ?= /usr
 BINDIR  ?= $(PREFIX)/bin
 DESTDIR ?=
 

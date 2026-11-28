@@ -2,7 +2,7 @@
 # phase4b_repo.sh — end-to-end round trip against a file:// repo.
 #
 # Sets up a tmp dir as a fake repo, generates an index.toml + a few
-# .feather archives covering all three install layouts (peacock, app,
+# .feather archives covering all three install layouts (system, app,
 # compat), wires a temp feather.conf at file://, then exercises:
 #
 #   ftr sync     → verifies index lands at sync/<repo>/index.toml
@@ -81,7 +81,7 @@ build_archive() {
 }
 
 # ----------------------------------------------------------------
-# Stage peacock-shell-stub-0.1.0 (layout=peacock)
+# Stage peacock-shell-stub-0.1.0 (layout=system)
 # ----------------------------------------------------------------
 P1="$WORK/stage-peacock-1"
 mkdir -p "$P1/files/bin"
@@ -93,7 +93,7 @@ description = "Stub peacock shell — v0.1"
 runtime = "peacock"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 cat >"$P1/files/bin/peacock-shell-stub" <<'EOF'
 #!/bin/sh
@@ -230,7 +230,7 @@ echo "$info_out" | grep -q "^Repository:.*peacock-stable$" || \
 # ftr install peacock-shell-stub  (by name → repo lookup)
 # ----------------------------------------------------------------
 echo "phase4b: --- ftr install peacock-shell-stub (by name) ---"
-inst_out=$("$FTR" install --peacock-prefix "$PEACOCK_PREFIX" \
+inst_out=$("$FTR" install --root "$PEACOCK_PREFIX" \
                            peacock-shell-stub 2>&1) \
 	|| fail "ftr install by name exited non-zero"
 printf '%s\n' "$inst_out"
@@ -292,7 +292,7 @@ description = "Stub peacock shell — v0.2"
 runtime = "peacock"
 
 [install]
-layout = "peacock"
+layout = "system"
 EOF
 cat >"$P2/files/bin/peacock-shell-stub" <<'EOF'
 #!/bin/sh
@@ -335,7 +335,7 @@ write_index "$REPO_ROOT/index.toml.new"
 sign_file "$REPO_ROOT/index.toml"
 
 "$FTR" sync >/dev/null
-up_out=$("$FTR" upgrade --peacock-prefix "$PEACOCK_PREFIX" \
+up_out=$("$FTR" upgrade --root "$PEACOCK_PREFIX" \
                          peacock-shell-stub 2>&1) \
 	|| fail "ftr upgrade exited non-zero"
 printf '%s\n' "$up_out"
@@ -347,7 +347,7 @@ esac
 	fail "DB entry for 0.2.0 missing after upgrade"
 
 # upgrade with no newer version: should report up-to-date
-up_out=$("$FTR" upgrade --peacock-prefix "$PEACOCK_PREFIX" \
+up_out=$("$FTR" upgrade --root "$PEACOCK_PREFIX" \
                          peacock-shell-stub 2>&1) || \
 	fail "second ftr upgrade exited non-zero"
 case "$up_out" in
