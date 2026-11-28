@@ -1,16 +1,28 @@
 # feather
 
-`ftr` — the Peacock OS package manager.
+`ftr` — the PeacockOS package manager.
 
-Peacock is a meta-distro: a base distro (Arch, Debian, Alpine, ...) owns
-`/usr`, `/etc`, `/var`, `/home`; feather owns the Peacock platform layer at
-`/peacock`, user apps at `/apps`, runtime shims at `/compat`, and per-app
-state at `/data`. The base package manager (pacman / apt / apk) manages the
-base system; `ftr` manages everything Peacock-specific on top.
+PeacockOS is the **base layer** and owns the root filesystem. feather installs
+and manages the base-layer packages: `layout = "system"` packages land in the
+base rootfs (`/`), `layout = "peacock"` packages under `/peacock`, `layout =
+"app"` packages under `/apps/<name>`, and `layout = "compat"` shims under
+`/compat/<runtime>`. Per-app state lives under `/data`. `layout = "meta"`
+packages carry only dependencies and hooks.
 
-This repo is the C source for the `ftr` binary. It ships as
-`/peacock/bin/ftr` and is statically linked so it can run inside any
-flavor's chroot without dragging in a libc dependency.
+A conventional distro (Arch, Debian, Alpine, Fedora, Void, Kali, openSUSE, ...)
+is installed as a *flavor* under `/flavors/<flavor>` and entered as a namespaced
+guest by `peacock-init`. The flavor's own package manager owns the distro
+userland inside that tree. feather can lay down a prebuilt flavor rootfs with
+`ftr install --root /flavors/<flavor> flavor-<name>-base` (the
+`pack-flavor-base.sh` / assemble flow), but it does not replace the flavor's
+package manager. The on-device installer uses the flavor's signed
+`install.toml` blueprint to fetch and extract that rootfs instead.
+
+This repo is the C source for the `ftr` binary. Release builds are static
+against musl (the `peacock-ports` port uses `zig cc -target ...-linux-musl`),
+so `ftr` runs on the base, in PRP, and inside a flavor's chroot without a libc
+dependency. `make install` defaults to `/peacock/bin/ftr`; the
+`peacock-ports` feather port installs it at `/usr/bin/ftr` in the base rootfs.
 
 ## How it fits in
 
@@ -18,44 +30,77 @@ flavor's chroot without dragging in a libc dependency.
    peacock-ports/           manifest source
        │
        ▼
-   Peacock CLI              builds .feather archives (in chroot)
-       │
+   Peacock CLI              builds .feather archives (build-packages) and
+       │                    flavor-<name>-base rootfs (bootstrap-flavor)
        ▼
-   build farm (Phase 6)     signs archives with farm key
-       │
-       ▼
-   repo.peacock-project.dev published archives + signed index.toml
+   build farm / genmirror   signs archives + index, publishes channels
        │
        ▼
    ftr (this binary)        on-device install / upgrade / remove
        │
-       ├─ /peacock/...      Peacock platform layer
-       ├─ /apps/<name>/     per-app prefixes
-       ├─ /compat/<rt>/     alternate-runtime rootfs slices
-       └─ /data/<pkg>/      per-app persistent state
+       ├─ /                  system layout: kernel, firmware, base daemons
+       ├─ /peacock/...       Peacock platform layer
+       ├─ /apps/<name>/      per-app prefixes
+       ├─ /compat/<rt>/      alternate-runtime rootfs slices
+       ├─ /data/<pkg>/       per-app persistent state
+       └─ /flavors/<flavor>/ optional: prebuilt distro rootfs (flavor-<name>-base)
 ```
 
 Sibling repos under `PeacockProject/`:
 
-- **[Peacock](../Peacock/)** — Go build front-end. Invokes `ftr` against the
-  staging chroot during `peacock build` to overlay the Peacock platform
-  layer on top of the base distro.
+- **[Peacock](../Peacock/)** — Go build front-end. Builds the base-layer
+  `.feather` packages and the `flavor-<name>-base` rootfs trees, and invokes
+  `ftr` against a staging root during `peacock build`.
 - **[peacock-ports](../peacock-ports/)** — manifest source. The same
   `package.toml` files Peacock builds become `.feather` archives that `ftr`
-  installs.
+  installs, plus the install/OOBE blueprints PRP and the OOBE consume.
+- **[PRP](../PRP/)** — recovery image and on-device installer. `prp-install`
+  installs `peacock-base` + `device-<name>` at the target root with ftr, then
+  runs the flavor's `install.toml` blueprint to lay its rootfs down under
+  `/flavors/<name>`.
 - **build-farm** (Phase 6, not yet created) — CI infrastructure that builds
   + signs `.feather` archives per `(port, flavor, arch)` triple and serves
   them via channeled repos (`stable` / `testing` / `unstable`).
+
+## L1 package broker (`ftr-agent`)
+
+The base rootfs is L1; a flavor is an L2 guest. A flavor user cannot run the
+base's `ftr` directly, because the flavor has its own `/usr`. `ftr-agent`
+closes that gap:
+
+- `peacock-init` starts `/usr/bin/ftr-agent` before flavor entry. It stays in
+  the L1 mount namespace, listens on `/run/peacock/ftr.sock`
+  (`root:peacock-admin`, mode `0660`), and is restarted if it exits.
+- `peacock-install` is a small static client. `peacock-init` copies it into
+  the flavor at `/usr/local/bin/peacock-install` before entry, so a user in
+  `peacock-admin` can run `peacock-install install <pkg>` without leaving L2.
+- The protocol is length-prefixed TOML with five fixed verbs: `list`, `info`,
+  `install`, `remove`, `upgrade`. No shell, no arbitrary paths, no
+  user-supplied options. Package names are validated in the agent.
+- The agent runs `ftr` with `FTR_DB_ROOT=/var/lib/feather` and never passes
+  `--allow-unsigned`. Repo signature verification stays in ftr.
+- Auth is `SO_PEERCRED` plus the peer's supplementary groups from
+  `/proc/<pid>/status`; root and members of `peacock-admin` (GID 5000) are
+  allowed. `peacock-admin` is created by the base and by every flavor account
+  blueprint with the same GID.
+- Every request is appended to `/var/log/peacock/audit.log`.
+
+In the default `standard` profile this is a UX/least-privilege layer: L2 root
+can bypass it. In the optional `hardened` profile it becomes the mutation
+boundary once the mounts and credentials are tightened. `ftr` is never setuid
+and carries no file capabilities.
 
 ## Status
 
 The repo is well past Phase 2's "skeleton" milestone. Subcommand wiring is
 real, the manifest parser works, the local install + uninstall path lands
 files into the configured namespace, and the Phase 6 signed-repo client
-(HTTPS sync, minisign signature verify on the index and per-archive) is in
-place. The end-to-end "build farm publishes signed archives, device runs
-`ftr upgrade`" loop still depends on the build-farm repo + production key
-ceremony, neither of which exist yet.
+(HTTPS sync, minisign/GPG signature verification on the index and per-archive)
+is in place. `ftr flavor` is still a stub. The `ftr-agent` broker and
+`peacock-install` client are in place for the `standard` profile; hardened
+credentials and repo/channel allowlists are still open. The end-to-end "build
+farm publishes signed archives, device runs `ftr upgrade`" loop still depends
+on the build-farm repo + production key ceremony, neither of which exist yet.
 
 Track open work in `Peacock/BACKLOG.md` (root-level cross-repo backlog).
 
@@ -70,12 +115,23 @@ ftr search <query>      search repositories for a package
 ftr info <pkg>          show package metadata
 ftr list                list installed packages
 ftr files <pkg>         list files owned by an installed package
-ftr flavor              report the active Peacock base flavor
+ftr index [options]     build a repo index.toml from a dir of .feather
+ftr key <subcommand>    manage the local trust keyring
+ftr flavor              report the active flavor (stub today)
 ```
 
-Global flags: `--help` / `-h`, `--version` / `-V`. Install-time flags
-include `--allow-unsigned` (only valid for `ftr install ./local.feather`;
-rejected when the source is a configured repo).
+Auxiliary binaries built from the same tree:
+
+```
+ftr-agent               privileged L1 broker, started by peacock-init
+peacock-install ...     unprivileged L2 client; copied into each flavor
+```
+
+Global flags: `--help` / `-h`, `--version` / `-V`. Install-time flags include
+`--root <path>` (overlay `layout = "system"` files into a target root),
+`--peacock-prefix` / `--apps-prefix` / `--compat-prefix` / `--data-prefix`
+(prefix overrides), and `--allow-unsigned` (only valid for
+`ftr install ./local.feather`; rejected when the source is a configured repo).
 
 ## Quick start
 
@@ -83,16 +139,16 @@ Host prerequisites:
 
 - A C99 compiler — `gcc` or `clang`.
 - `make`. No autotools, no CMake.
-- `curl` available at runtime (called via `exec` for HTTPS fetches).
+- `curl` at runtime for HTTPS repo fetches (`wget` is the fallback).
 - For development: `clangd` or similar for `compile_flags.txt`-driven LSP.
 
 ```sh
 git clone https://github.com/PeacockProject/feather.git
 cd feather
-make build       # produces ./ftr (statically linked, no libc dependency
-                 # beyond the host's, which is fine for build-time but the
-                 # release artifact is built static against musl)
-make test        # runs tests/smoke_help.sh + Phase 6 repo round-trip tests
+make build       # produces ./ftr, ./ftr-agent, ./peacock-install (static
+                 # against the host libc by default; release artifacts are
+                 # static against musl via the peacock-ports zig cc build)
+make test        # runs the shell-driven smoke + repo round-trip tests
 ./ftr --help
 
 # Build a tiny local archive and install it into a fake root:
@@ -122,15 +178,22 @@ feather/
 │   ├── cmd_info.c        ftr info
 │   ├── cmd_list.c        ftr list
 │   ├── cmd_files.c       ftr files
-│   ├── cmd_flavor.c      ftr flavor
+│   ├── cmd_flavor.c      ftr flavor (stub)
+│   ├── cmd_index.c       ftr index
+│   ├── cmd_key.c         ftr key
+│   ├── agent.c           ftr-agent (privileged L1 broker)
+│   ├── client.c          peacock-install (unprivileged L2 client)
+│   ├── protocol.[ch]     length-prefixed TOML protocol
 │   ├── manifest.[ch]     manifest parser
 │   ├── install.[ch]      overlay logic (extract → place → record)
+│   ├── resolve.[ch]      dependency resolver over repo metadata
 │   ├── db.[ch]           local install DB at /var/lib/feather/local/
 │   ├── repo.[ch]         repo client (curl + parse index.toml)
-│   ├── verify.[ch]       minisign signature verification
+│   ├── verify.[ch]       minisign / GPG signature verification
+│   ├── keyring.[ch]      local trust keyring
 │   ├── util.[ch]         I/O + path helpers
 │   ├── randombytes.c     RNG used by signing tools
-│   └── vendor/           TweetNaCl Ed25519 + SHA-512 (public domain)
+│   └── vendor/           TOML parser, SHA-256, TweetNaCl Ed25519
 ├── tools/
 │   ├── gen-keypair.c     minisign-style Ed25519 keypair generator
 │   └── ftr-sign.c        sign an archive or index file
@@ -143,20 +206,26 @@ feather/
 
 ## Who calls feather
 
-- **Humans** on a Peacock device: `ftr install peacock-shell`,
+- **Humans** on a Peacock device: `ftr install feather`,
   `ftr upgrade`, etc.
+- **Flavor users** via `peacock-install`, which talks to `ftr-agent` on L1;
+  the agent then invokes `ftr` with a fixed verb and validated package names.
+- **PRP's `prp-install`** on-device: installs the base package set
+  (`peacock-base` + `device-<name>`) at the target root, then runs the
+  flavor's `install.toml` blueprint (`peacock-oobe --apply --kind install`)
+  to fetch + extract the distro rootfs under `/flavors/<name>`.
 - **The Peacock CLI** (`internal/feather/feather.go`) during `peacock build`:
-  invokes `ftr install` against the staging chroot to overlay the Peacock
-  platform onto the base distro's rootfs.
+  invokes `ftr install --root <staging root>` to place each built `.feather`
+  at its declared layout in the base/flavor staging tree.
 - **The build farm** (Phase 6) wraps the reverse direction: builds and signs
   `.feather` packages that ftr later installs.
 
 ## Where to go next
 
 - **Cross-repo backlog** — `Peacock/BACKLOG.md`.
-- **Meta-distro architecture overview** — `peacock-ports/SCHEMA.md` for the
-  install-layout model; `peacock-ports/README.md` for the manifest source
-  tree.
+- **Install-layout schema** — `peacock-ports/SCHEMA.md`.
+- **Install/OOBE blueprints** — `peacock-ports/blueprints/SCHEMA.md`.
+- **Manifest source tree** — `peacock-ports/README.md`.
 - **Peacock CLI side** — [`Peacock/README.md`](../Peacock/README.md).
 
 ## License

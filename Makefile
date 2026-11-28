@@ -75,15 +75,26 @@ TWEETNACL_WAIVERS := \
 	-Wno-unterminated-string-initialization
 
 BIN := ftr
+AGENT_BIN := ftr-agent
+CLIENT_BIN := peacock-install
+
+AGENT_OBJ := src/agent.o src/protocol.o src/util.o
+CLIENT_OBJ := src/client.o src/protocol.o
 
 .PHONY: all build clean install test
 
 all: build
 
-build: $(BIN)
+build: $(BIN) $(AGENT_BIN) $(CLIENT_BIN)
 
 $(BIN): $(OBJ) $(VENDOR_OBJ)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJ) $(VENDOR_OBJ)
+
+$(AGENT_BIN): $(AGENT_OBJ) src/vendor/toml.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(AGENT_OBJ) src/vendor/toml.o
+
+$(CLIENT_BIN): $(CLIENT_OBJ) src/vendor/toml.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CLIENT_OBJ) src/vendor/toml.o
 
 src/%.o: src/%.c
 	$(CC) $(CFLAGS) -Isrc -Isrc/vendor -c -o $@ $<
@@ -117,12 +128,14 @@ tools/ftr-sign: tools/ftr-sign.c $(TOOL_LINK_OBJ) src/randombytes.o
 	    tools/ftr-sign.c $(TOOL_LINK_OBJ) src/randombytes.o
 
 clean:
-	rm -f $(BIN) *.o src/*.o src/vendor/*.o \
+	rm -f $(BIN) $(AGENT_BIN) $(CLIENT_BIN) *.o src/*.o src/vendor/*.o \
 	    tools/gen-keypair tools/ftr-sign
 
 install: build
 	install -d "$(DESTDIR)$(BINDIR)"
 	install -m 0755 $(BIN) "$(DESTDIR)$(BINDIR)/$(BIN)"
+	install -m 0755 $(AGENT_BIN) "$(DESTDIR)$(BINDIR)/$(AGENT_BIN)"
+	install -m 0755 $(CLIENT_BIN) "$(DESTDIR)$(BINDIR)/$(CLIENT_BIN)"
 
 test: build tools/gen-keypair tools/ftr-sign
 	./tests/smoke_help.sh
@@ -133,3 +146,4 @@ test: build tools/gen-keypair tools/ftr-sign
 	./tests/phase7_resolve.sh
 	./tests/phase8_gpg.sh
 	./tests/phase9_index.sh
+	./tests/agent_basic.sh

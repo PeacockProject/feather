@@ -1,5 +1,7 @@
 # Build artifacts
 ftr
+ftr-agent
+peacock-install
 *.o
 src/*.o
 src/vendor/*.o
