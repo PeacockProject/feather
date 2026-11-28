@@ -3,7 +3,7 @@
 #
 # Uses a stub ftr so the broker can be exercised without touching the
 # host's package database or root filesystem. Covers:
-#   - list / info / install / remove / upgrade dispatch
+#   - list / sync / info / install / remove / upgrade dispatch
 #   - argument validation (paths, option-looking names, arg counts)
 #   - unknown verbs
 #   - ftr failure propagation
@@ -109,6 +109,9 @@ out=$(client list) || fail "list failed"
 printf '%s\n' "$out" | grep -q '^stub list$' || fail "list output: $out"
 printf '%s\n' "$out" | grep -q '^db=/var/lib/feather$' || fail "list env: $out"
 
+out=$(client sync) || fail "sync failed"
+printf '%s\n' "$out" | grep -q '^stub sync$' || fail "sync output: $out"
+
 out=$(client info foo) || fail "info failed"
 printf '%s\n' "$out" | grep -q '^stub info foo$' || fail "info output: $out"
 
@@ -158,6 +161,8 @@ expect_fail client install foo.feather
 grep -q 'invalid package name' "$TMP/err" || fail ".feather name not rejected"
 expect_fail client list extra
 grep -q 'list takes no arguments' "$TMP/err" || fail "list arg check"
+expect_fail client sync extra
+grep -q 'sync takes no arguments' "$TMP/err" || fail "sync arg check"
 expect_fail client info
 grep -q 'exactly one package name' "$TMP/err" || fail "info arg check"
 expect_fail client info a b
@@ -174,12 +179,15 @@ grep -q "unknown verb 'frobnicate'" "$TMP/err" || fail "unknown verb"
 # ----------------------------------------------------------------
 expect_fail client install failme
 grep -q 'ftr install exited with status 1' "$TMP/err" || fail "ftr failure not reported"
+grep -q 'stub: deliberate failure' "$TMP/err" \
+	|| fail "ftr stderr not forwarded to the client"
 
 # ----------------------------------------------------------------
 # Audit log
 # ----------------------------------------------------------------
 [ -f "$AUDIT" ] || fail "audit log missing"
 grep -q 'verb=list .*ok=1' "$AUDIT" || fail "audit missing list"
+grep -q 'verb=sync .*ok=1' "$AUDIT" || fail "audit missing sync"
 grep -q 'verb=install arg0=../etc ok=0' "$AUDIT" || fail "audit missing rejection"
 
 # ----------------------------------------------------------------

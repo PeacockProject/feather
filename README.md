@@ -73,12 +73,15 @@ closes that gap:
   (`root:peacock-admin`, mode `0660`), and is restarted if it exits.
 - `peacock-install` is a small static client. `peacock-init` copies it into
   the flavor at `/usr/local/bin/peacock-install` before entry, so a user in
-  `peacock-admin` can run `peacock-install install <pkg>` without leaving L2.
-- The protocol is length-prefixed TOML with five fixed verbs: `list`, `info`,
-  `install`, `remove`, `upgrade`. No shell, no arbitrary paths, no
+  `peacock-admin` can run `peacock-install sync` then
+  `peacock-install install <pkg>` without leaving L2.
+- The protocol is length-prefixed TOML with six fixed verbs: `list`, `sync`,
+  `info`, `install`, `remove`, `upgrade`. No shell, no arbitrary paths, no
   user-supplied options. Package names are validated in the agent.
 - The agent runs `ftr` with `FTR_DB_ROOT=/var/lib/feather` and never passes
-  `--allow-unsigned`. Repo signature verification stays in ftr.
+  `--allow-unsigned`. Repo signature verification stays in ftr. `install` and
+  `upgrade` use the already-synced index, so `peacock-install sync` refreshes
+  it on demand (for example after the flavor brings up Wi-Fi).
 - Auth is `SO_PEERCRED` plus the peer's supplementary groups from
   `/proc/<pid>/status`; root and members of `peacock-admin` (GID 5000) are
   allowed. `peacock-admin` is created by the base and by every flavor account
@@ -98,9 +101,10 @@ files into the configured namespace, and the Phase 6 signed-repo client
 (HTTPS sync, minisign/GPG signature verification on the index and per-archive)
 is in place. `ftr flavor` is still a stub. The `ftr-agent` broker and
 `peacock-install` client are in place for the `standard` profile; hardened
-credentials and repo/channel allowlists are still open. The end-to-end "build
-farm publishes signed archives, device runs `ftr upgrade`" loop still depends
-on the build-farm repo + production key ceremony, neither of which exist yet.
+credentials and the hardened repo/channel allowlist are still open. The
+end-to-end "build farm publishes signed archives, device runs `ftr upgrade`"
+loop still depends on the build-farm repo + production key ceremony, neither
+of which exist yet.
 
 Track open work in `Peacock/BACKLOG.md` (root-level cross-repo backlog).
 

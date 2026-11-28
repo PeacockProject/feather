@@ -31,10 +31,14 @@ static void usage(FILE *out)
 	fprintf(out, "\n");
 	fprintf(out, "Commands:\n");
 	fprintf(out, "  list                 list installed base packages\n");
+	fprintf(out, "  sync                 refresh repository metadata\n");
 	fprintf(out, "  info <package>       show package metadata\n");
 	fprintf(out, "  install <package>... install one or more packages\n");
 	fprintf(out, "  remove <package>...  remove installed packages\n");
 	fprintf(out, "  upgrade [package]    upgrade all or one installed package\n");
+	fprintf(out, "\n");
+	fprintf(out, "Run 'sync' after connecting to the network and before installing\n");
+	fprintf(out, "a package that is not in the last synced index.\n");
 	fprintf(out, "\n");
 	fprintf(out, "The daemon must be running (started by peacock-init on L1).\n");
 }
@@ -140,6 +144,16 @@ int main(int argc, char **argv)
 	free(resp);
 
 	if (!ok) {
+		/* ftr's stderr carries the real diagnostic (signature failure,
+		 * missing dependency, ...). Print it before the summary line so
+		 * the user sees why the request failed. */
+		if (output && *output) {
+			size_t n = strlen(output);
+			fputs(output, stderr);
+			if (output[n - 1] != '\n') {
+				fputc('\n', stderr);
+			}
+		}
 		fprintf(stderr, "peacock-install: %s\n",
 		        (error && *error) ? error : "request failed");
 		rc = 1;

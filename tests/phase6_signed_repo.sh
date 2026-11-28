@@ -23,11 +23,17 @@
 set -eu
 
 FTR="${FTR:-./ftr}"
+AGENT="${FTR_AGENT:-./ftr-agent}"
+CLIENT="${PEACOCK_INSTALL:-./peacock-install}"
 GEN_KEYPAIR="${GEN_KEYPAIR:-./tools/gen-keypair}"
 FTR_SIGN="${FTR_SIGN:-./tools/ftr-sign}"
 
 if [ ! -x "$FTR" ]; then
 	echo "phase6: error: $FTR not found (run 'make build' first)" >&2
+	exit 2
+fi
+if [ ! -x "$AGENT" ] || [ ! -x "$CLIENT" ]; then
+	echo "phase6: error: $AGENT or $CLIENT not found (run 'make build' first)" >&2
 	exit 2
 fi
 if [ ! -x "$GEN_KEYPAIR" ] || [ ! -x "$FTR_SIGN" ]; then
@@ -45,7 +51,18 @@ if ! command -v sha256sum >/dev/null 2>&1; then
 fi
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+AGENT_PID=""
+cleanup() {
+	if [ -n "$AGENT_PID" ]; then
+		kill "$AGENT_PID" 2>/dev/null || true
+		wait "$AGENT_PID" 2>/dev/null || true
+	fi
+	rm -rf "$WORK"
+}
+trap cleanup EXIT INT TERM
+
+# Absolute path to ftr so the broker's wrapper can exec it from any cwd.
+FTR_ABS=$(cd "$(dirname "$FTR")" && pwd)/$(basename "$FTR")
 
 REPO_ROOT="$WORK/repo"
 DB_ROOT="$WORK/db"
@@ -77,6 +94,66 @@ export FTR_PUBKEY="$KEYS/repo.pub"
 sign_file() {
 	"$FTR_SIGN" "$KEYS/repo.sec" "$1" "$1.sig" "phase6: $(basename "$1")"
 }
+
+# ----------------------------------------------------------------
+# Broker helpers: run the same repo through ftr-agent + peacock-install.
+# The agent has no prefix option, so the wrapper adds the test prefix
+# for install/upgrade only; every other verb passes through unchanged.
+# ----------------------------------------------------------------
+BROKER_SOCK="$WORK/broker/ftr.sock"
+BROKER_AUDIT="$WORK/broker/audit.log"
+BROKER_LOG="$WORK/broker/agent.log"
+
+write_ftr_wrapper() {
+	mkdir -p "$WORK/broker"
+	cat >"$WORK/ftr-broker" <<EOF
+#!/bin/sh
+case "\$1" in
+install|upgrade)
+	verb=\$1
+	shift
+	exec "$FTR_ABS" "\$verb" --peacock-prefix "$PEACOCK_PREFIX" "\$@"
+	;;
+*)
+	exec "$FTR_ABS" "\$@"
+	;;
+esac
+EOF
+	chmod +x "$WORK/ftr-broker"
+}
+
+start_broker() {
+	: >"$BROKER_AUDIT"
+	rm -f "$BROKER_SOCK"
+	FTR_AGENT_SOCKET="$BROKER_SOCK" \
+	FTR_AGENT_AUDIT_LOG="$BROKER_AUDIT" \
+	FTR_AGENT_FTR="$WORK/ftr-broker" \
+	FTR_AGENT_DB_ROOT="$DB_ROOT" \
+	FTR_AGENT_CONFIG="$CONF" \
+	"$AGENT" >"$BROKER_LOG" 2>&1 &
+	AGENT_PID=$!
+	i=0
+	while [ "$i" -lt 100 ]; do
+		[ -S "$BROKER_SOCK" ] && return 0
+		sleep 0.05
+		i=$((i + 1))
+	done
+	fail "ftr-agent did not create $BROKER_SOCK"
+}
+
+stop_broker() {
+	if [ -n "$AGENT_PID" ]; then
+		kill "$AGENT_PID" 2>/dev/null || true
+		wait "$AGENT_PID" 2>/dev/null || true
+		AGENT_PID=""
+	fi
+}
+
+broker_client() {
+	FTR_AGENT_SOCKET="$BROKER_SOCK" "$CLIENT" "$@"
+}
+
+write_ftr_wrapper
 
 # ----------------------------------------------------------------
 # Build 2 packages
@@ -286,6 +363,33 @@ case "$out" in
 esac
 
 # ----------------------------------------------------------------
+# Broker path: sync + install through ftr-agent/peacock-install.
+# ----------------------------------------------------------------
+echo "phase6: --- broker sync + install ---"
+"$FTR" remove peacock-shell-stub >/dev/null \
+	|| fail "could not remove peacock-shell-stub before broker install"
+start_broker
+out=$(broker_client sync 2>&1) || fail "broker sync failed: $out"
+case "$out" in
+	*"synced: peacock-stable"*) ;;
+	*) fail "broker sync did not report a verified index: $out" ;;
+esac
+out=$(broker_client install peacock-shell-stub 2>&1) \
+	|| fail "broker install failed: $out"
+case "$out" in
+	*"installed: peacock-shell-stub-0.1.0 (verified by $KEY_ID)"*) ;;
+	*) fail "broker install did not verify the archive: $out" ;;
+esac
+[ -x "$PEACOCK_PREFIX/bin/peacock-shell-stub" ] \
+	|| fail "broker install did not place the binary"
+out=$(broker_client list 2>&1) || fail "broker list failed: $out"
+printf '%s\n' "$out" | grep -q 'peacock-shell-stub' \
+	|| fail "broker list does not show the installed package: $out"
+grep -q 'verb=sync .*ok=1' "$BROKER_AUDIT" || fail "broker sync not audited"
+grep -q 'verb=install .*ok=1' "$BROKER_AUDIT" || fail "broker install not audited"
+stop_broker
+
+# ----------------------------------------------------------------
 # Local archive without .sig: WARN line + install proceeds.
 # ----------------------------------------------------------------
 echo "phase6: --- local install without .sig: WARN ---"
@@ -398,6 +502,35 @@ case "$out" in
 	*"signature verify failed"*) ;;
 	*) fail "expected repo install rejection, got: $out" ;;
 esac
+
+# ----------------------------------------------------------------
+# The broker must reject the same tampered archive. The client can
+# still sync (the index itself is validly signed); the install is the
+# step that must fail and be audited.
+# ----------------------------------------------------------------
+echo "phase6: --- broker rejects tampered archive ---"
+# Remove the good copy first; otherwise the resolver reports
+# "nothing to do" before it ever fetches the archive.
+"$FTR" remove peacock-tool-stub >/dev/null \
+	|| fail "could not remove peacock-tool-stub before broker tamper test"
+start_broker
+out=$(broker_client sync 2>&1) || fail "broker sync (tampered repo) failed: $out"
+case "$out" in
+	*"synced: peacock-stable"*) ;;
+	*) fail "broker sync (tampered repo) did not verify the index: $out" ;;
+esac
+set +e
+out=$(broker_client install peacock-tool-stub 2>&1)
+rc=$?
+set -e
+[ "$rc" -ne 0 ] || fail "broker installed a tampered archive"
+case "$out" in
+	*"signature verify failed"*) ;;
+	*) fail "broker expected 'signature verify failed', got: $out" ;;
+esac
+grep -q 'verb=install .*ok=0' "$BROKER_AUDIT" \
+	|| fail "broker tamper rejection not audited"
+stop_broker
 
 # ----------------------------------------------------------------
 # HTTPS smoke (optional). Stand up python3 -m http.server in a

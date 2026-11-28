@@ -41,6 +41,11 @@
 #define AGENT_AUDIT_LOG  "/var/log/peacock/audit.log"
 #define AGENT_FTR        "/usr/bin/ftr"
 #define AGENT_DB_ROOT    "/var/lib/feather"
+/* The repo set, channels, and trusted keys come from this L1-owned file;
+ * the agent never accepts a path, URL, or option from the peer. A
+ * broker-side repo/channel/arch allowlist is a hardened-profile follow-up:
+ * in the standard profile L2 root can bypass the broker anyway, and the
+ * base config is already outside L2's writable mounts. */
 #define AGENT_CONFIG     "/etc/feather/feather.conf"
 
 /* peacock-admin is created with this GID in the base and in every flavor
@@ -573,6 +578,11 @@ static void handle_client(int fd)
 	if (strcmp(verb, "list") == 0) {
 		if (n_args != 0) {
 			snprintf(errbuf, sizeof errbuf, "list takes no arguments");
+			rc = -1;
+		}
+	} else if (strcmp(verb, "sync") == 0) {
+		if (n_args != 0) {
+			snprintf(errbuf, sizeof errbuf, "sync takes no arguments");
 			rc = -1;
 		}
 	} else if (strcmp(verb, "info") == 0) {
