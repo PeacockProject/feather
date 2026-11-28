@@ -9,6 +9,7 @@
 #   - ftr failure propagation
 #   - audit log
 #   - socket mode
+#   - denied non-admin peer (only when run as root, via setpriv)
 #   - stale-socket restart
 #   - concurrent clients
 #   - malformed and oversized frames (when python3 is available)
@@ -160,6 +161,33 @@ grep -q 'verb=install arg0=../etc ok=0' "$AUDIT" || fail "audit missing rejectio
 # ----------------------------------------------------------------
 mode=$(stat -c '%a' "$SOCK")
 [ "$mode" = "660" ] || fail "socket mode is $mode, expected 660"
+
+# ----------------------------------------------------------------
+# Group auth (needs root so we can drop to a different uid)
+# ----------------------------------------------------------------
+if [ "$(id -u)" = "0" ] && command -v setpriv >/dev/null 2>&1; then
+	chmod 755 "$TMP"
+
+	# A peer outside peacock-admin is denied.
+	if setpriv --reuid=65534 --regid=65534 --clear-groups \
+		env FTR_AGENT_SOCKET="$SOCK" "$CLIENT" list \
+		>"$TMP/denied.out" 2>"$TMP/denied.err"; then
+		fail "non-admin peer was allowed"
+	fi
+	grep -q 'permission denied' "$TMP/denied.err" \
+		|| fail "denial message missing: $(cat "$TMP/denied.err")"
+	grep -q 'verb=auth .*ok=0' "$AUDIT" || fail "denial not audited"
+
+	# A peer whose supplementary group is peacock-admin (5000) is allowed
+	# via the /proc/<pid>/status group lookup.
+	if ! setpriv --reuid=65534 --regid=65534 --groups=5000 \
+		env FTR_AGENT_SOCKET="$SOCK" "$CLIENT" list \
+		>"$TMP/allowed.out" 2>"$TMP/allowed.err"; then
+		fail "peacock-admin peer was denied: $(cat "$TMP/allowed.err")"
+	fi
+	grep -q '^stub list$' "$TMP/allowed.out" \
+		|| fail "peacock-admin peer output: $(cat "$TMP/allowed.out")"
+fi
 
 # ----------------------------------------------------------------
 # Concurrent clients
