@@ -44,12 +44,16 @@ trap 'rm -rf "$WORK"' EXIT
 
 REPO_ROOT="$WORK/repo"
 DB_ROOT="$WORK/db"
-PEACOCK_PREFIX="$WORK/peacock"
-APPS_PREFIX="$WORK/apps"
-COMPAT_PREFIX="$WORK/compat"
+# One staged tree, as featherroot assembles it: system files at the root,
+# apps under <root>/apps, compat runtimes under <root>/compat. The DB stores
+# paths relative to this root so the tree can be relocated after install.
+TREE_ROOT="$WORK/tree"
+PEACOCK_PREFIX="$TREE_ROOT"
+APPS_PREFIX="$TREE_ROOT/apps"
+COMPAT_PREFIX="$TREE_ROOT/compat"
 CONF="$WORK/feather.conf"
 KEYS="$WORK/keys"
-mkdir -p "$REPO_ROOT" "$DB_ROOT" "$PEACOCK_PREFIX" "$APPS_PREFIX" "$COMPAT_PREFIX" "$KEYS"
+mkdir -p "$REPO_ROOT" "$DB_ROOT" "$TREE_ROOT" "$APPS_PREFIX" "$COMPAT_PREFIX" "$KEYS"
 
 export FTR_DB_ROOT="$DB_ROOT"
 export FTR_CONFIG="$CONF"
@@ -359,7 +363,7 @@ esac
 # remove every package, verify cleanup
 # ----------------------------------------------------------------
 echo "phase4b: --- ftr remove (peacock-shell-stub, app-stub, compat-stub) ---"
-"$FTR" remove peacock-shell-stub app-stub compat-stub
+"$FTR" remove --root "$TREE_ROOT" peacock-shell-stub app-stub compat-stub
 [ ! -e "$PEACOCK_PREFIX/bin/peacock-shell-stub" ] || \
 	fail "peacock binary still present"
 [ ! -e "$APPS_PREFIX/app-stub/bin/app-stub" ] || \

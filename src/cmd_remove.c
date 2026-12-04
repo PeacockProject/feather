@@ -37,12 +37,13 @@
 
 static void print_help(void)
 {
-	printf("Usage: ftr remove <pkg-name>...\n");
+	printf("Usage: ftr remove [--root <path>] <pkg-name>...\n");
 	printf("\n");
 	printf("Remove one or more installed packages.\n");
 	printf("\n");
 	printf("Options:\n");
-	printf("  -h, --help   show this help\n");
+	printf("  --root <path>  remove files from a staged tree instead of /\n");
+	printf("  -h, --help     show this help\n");
 }
 
 /* Spawn `sh <script>` with FEATHER_* env vars set. Returns 0 on
@@ -102,8 +103,8 @@ static void prune_parents(const char *path)
 	free(dup);
 }
 
-/* Remove a single installed package by name. */
-static int remove_one(const char *name)
+/* Remove a single installed package by name from `root` (NULL means /). */
+static int remove_one(const char *root, const char *name)
 {
 	char *version = NULL;
 	ftr_db_entry entry;
@@ -127,11 +128,11 @@ static int remove_one(const char *name)
 		return -1;
 	}
 
-	/* Heuristic: FEATHER_PREFIX for hooks is the leading "/<dir>"
-	 * of the first recorded file, e.g. "/peacock" for paths like
-	 * "usr/bin/foo". Used for env, not for any real path
-	 * arithmetic. */
-	if (entry.n_files > 0) {
+	/* FEATHER_PREFIX for hooks: the staging root when --root is used,
+	 * otherwise the leading "/<dir>" of the first recorded file. */
+	if (root && *root) {
+		guess_prefix = strdup(root);
+	} else if (entry.n_files > 0) {
 		const char *p = entry.files[0];
 		const char *slash = strchr(p, '/');
 		size_t n = slash ? (size_t)(slash - p) : strlen(p);
@@ -158,7 +159,7 @@ static int remove_one(const char *name)
 	 * empty dirs in the common case. */
 	for (i = entry.n_files; i > 0; i--) {
 		const char *rel = entry.files[i - 1];
-		char *abs = path_join(2, "/", rel);
+		char *abs = path_join(2, (root && *root) ? root : "/", rel);
 		struct stat st;
 
 		if (!abs) {
@@ -222,12 +223,21 @@ int cmd_remove(int argc, char **argv)
 {
 	int i;
 	int targets = 0;
+	const char *root = NULL;
 
 	for (i = 1; i < argc; i++) {
 		const char *a = argv[i];
 		if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) {
 			print_help();
 			return 0;
+		}
+		if (strcmp(a, "--root") == 0) {
+			if (i + 1 >= argc) {
+				err_log("remove: --root needs an argument");
+				return 2;
+			}
+			root = argv[++i];
+			continue;
 		}
 		if (a[0] == '-' && a[1] != '\0') {
 			err_log("remove: unknown option '%s'", a);
@@ -238,7 +248,7 @@ int cmd_remove(int argc, char **argv)
 
 	for (; i < argc; i++) {
 		targets++;
-		if (remove_one(argv[i]) != 0) {
+		if (remove_one(root, argv[i]) != 0) {
 			return 1;
 		}
 	}

@@ -366,7 +366,7 @@ esac
 # Broker path: sync + install through ftr-agent/peacock-install.
 # ----------------------------------------------------------------
 echo "phase6: --- broker sync + install ---"
-"$FTR" remove peacock-shell-stub >/dev/null \
+"$FTR" remove --root "$PEACOCK_PREFIX" peacock-shell-stub >/dev/null \
 	|| fail "could not remove peacock-shell-stub before broker install"
 start_broker
 out=$(broker_client sync 2>&1) || fail "broker sync failed: $out"
@@ -417,7 +417,7 @@ case "$out" in
 	*) fail "expected 'no .sig' WARN line, got: $out" ;;
 esac
 [ -x "$PEACOCK_PREFIX/bin/local-only" ] || fail "local-only not installed"
-"$FTR" remove local-only >/dev/null
+"$FTR" remove --root "$PEACOCK_PREFIX" local-only >/dev/null
 
 # ----------------------------------------------------------------
 # --allow-unsigned: even with a present .sig that would fail, we skip.
@@ -454,7 +454,7 @@ case "$out" in
 	*"installed without signature verification (--allow-unsigned)"*) ;;
 	*) fail "expected --allow-unsigned WARN, got: $out" ;;
 esac
-"$FTR" remove local-only >/dev/null
+"$FTR" remove --root "$PEACOCK_PREFIX" local-only >/dev/null
 
 # ----------------------------------------------------------------
 # --allow-unsigned is NOT honored for repo installs. The tamper test
@@ -511,7 +511,7 @@ esac
 echo "phase6: --- broker rejects tampered archive ---"
 # Remove the good copy first; otherwise the resolver reports
 # "nothing to do" before it ever fetches the archive.
-"$FTR" remove peacock-tool-stub >/dev/null \
+"$FTR" remove --root "$PEACOCK_PREFIX" peacock-tool-stub >/dev/null \
 	|| fail "could not remove peacock-tool-stub before broker tamper test"
 start_broker
 out=$(broker_client sync 2>&1) || fail "broker sync (tampered repo) failed: $out"

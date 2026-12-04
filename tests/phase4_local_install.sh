@@ -126,16 +126,16 @@ printf '%s\n' "$list_out" | grep -q "^peacock-shell-stub 0.1.0$" || \
 # ----------------------------------------------------------------
 files_out=$("$FTR" files peacock-shell-stub) || \
 	fail "ftr files exited non-zero"
-echo "$files_out" | grep -q "$PREFIX_SANDBOX/bin/peacock-shell-stub$" || \
+echo "$files_out" | grep -q "^/bin/peacock-shell-stub$" || \
 	fail "ftr files missing bin entry: $files_out"
-echo "$files_out" | grep -q "$PREFIX_SANDBOX/share/peacock-shell-stub/README$" || \
+echo "$files_out" | grep -q "^/share/peacock-shell-stub/README$" || \
 	fail "ftr files missing README entry: $files_out"
 
 # ----------------------------------------------------------------
 # remove
 # ----------------------------------------------------------------
 echo "phase4: --- remove round trip ---"
-rm_out=$("$FTR" remove peacock-shell-stub 2>&1) || {
+rm_out=$("$FTR" remove --root "$PREFIX_SANDBOX" peacock-shell-stub 2>&1) || {
 	rc=$?
 	printf '%s\n' "$rm_out"
 	fail "ftr remove exited $rc"
