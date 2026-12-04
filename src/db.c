@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 #include "common.h"
+#include "manifest.h"
 #include "util.h"
 
 /* ---------------------------------------------------------------- *
@@ -286,24 +287,61 @@ oom:
 	return -1;
 }
 
+/*
+ * Return the version recorded in `entry` when its manifest names `name`,
+ * or NULL. The entry directory is <name>-<version>, which is ambiguous
+ * when one package name is a prefix of another (linux-headers vs.
+ * linux-headers-6.16.3). The manifest is the authority.
+ */
+static char *entry_version_if_named(const char *local, const char *entry,
+                                    const char *name)
+{
+	char *dir = NULL;
+	char *manifest = NULL;
+	ftr_manifest m;
+	char err[256];
+	char *version = NULL;
+
+	dir = path_join(2, local, entry);
+	if (!dir) {
+		return NULL;
+	}
+	manifest = path_join(2, dir, "manifest.toml");
+	if (!manifest) {
+		free(dir);
+		return NULL;
+	}
+	if (ftr_manifest_load(manifest, &m, err, sizeof(err)) == 0) {
+		if (m.name && strcmp(m.name, name) == 0 && m.version) {
+			version = strdup(m.version);
+		}
+		ftr_manifest_free(&m);
+	}
+	free(manifest);
+	free(dir);
+	return version;
+}
+
 char *ftr_db_find_version(const char *name)
 {
 	char **all = NULL;
 	size_t n = 0;
 	size_t i;
 	char *found = NULL;
-	size_t name_len;
+	char *local;
 
 	if (ftr_db_list(&all, &n) != 0) {
 		return NULL;
 	}
-	name_len = strlen(name);
-	for (i = 0; i < n; i++) {
-		if (strncmp(all[i], name, name_len) == 0 &&
-		    all[i][name_len] == '-') {
-			found = strdup(all[i] + name_len + 1);
-			break;
+	local = db_local_dir();
+	if (local) {
+		for (i = 0; i < n; i++) {
+			found = entry_version_if_named(local, all[i], name);
+			if (found) {
+				break;
+			}
 		}
+		free(local);
 	}
 	for (i = 0; i < n; i++) {
 		free(all[i]);
