@@ -99,7 +99,9 @@ The repo is well past Phase 2's "skeleton" milestone. Subcommand wiring is
 real, the manifest parser works, the local install + uninstall path lands
 files into the configured namespace, and the Phase 6 signed-repo client
 (HTTPS sync, minisign/GPG signature verification on the index and per-archive)
-is in place. `ftr flavor` is still a stub. The `ftr-agent` broker and
+is in place. `ftr flavor` resolves the base's `/etc/peacock/active-flavor`
+pointer (falling back to a sole entry under `/flavors`, like `peacock-init`).
+The `ftr-agent` broker and
 `peacock-install` client are in place for the `standard` profile; hardened
 credentials and the hardened repo/channel allowlist are still open. The
 end-to-end "build farm publishes signed archives, device runs `ftr upgrade`"
@@ -112,7 +114,8 @@ Track open work in `Peacock/BACKLOG.md` (root-level cross-repo backlog).
 
 ```
 ftr install <pkg>...    install one or more packages
-ftr remove <pkg>...     remove an installed package
+ftr remove [--root <path>] <pkg>...
+                        remove an installed package (or from a staged tree)
 ftr sync                refresh repository metadata
 ftr upgrade [<pkg>...]  upgrade installed packages
 ftr search <query>      search repositories for a package
@@ -121,7 +124,8 @@ ftr list                list installed packages
 ftr files <pkg>         list files owned by an installed package
 ftr index [options]     build a repo index.toml from a dir of .feather
 ftr key <subcommand>    manage the local trust keyring
-ftr flavor              report the active flavor (stub today)
+ftr flavor [--root <path>]
+                        report the active base flavor
 ```
 
 Auxiliary binaries built from the same tree:
@@ -182,7 +186,7 @@ feather/
 │   ├── cmd_info.c        ftr info
 │   ├── cmd_list.c        ftr list
 │   ├── cmd_files.c       ftr files
-│   ├── cmd_flavor.c      ftr flavor (stub)
+│   ├── cmd_flavor.c      ftr flavor
 │   ├── cmd_index.c       ftr index
 │   ├── cmd_key.c         ftr key
 │   ├── agent.c           ftr-agent (privileged L1 broker)

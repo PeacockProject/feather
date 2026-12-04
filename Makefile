@@ -146,4 +146,7 @@ test: build tools/gen-keypair tools/ftr-sign
 	./tests/phase7_resolve.sh
 	./tests/phase8_gpg.sh
 	./tests/phase9_index.sh
+	./tests/phase11_name_prefix.sh
+	./tests/phase12_root_relative_db.sh
+	./tests/phase13_flavor.sh
 	./tests/agent_basic.sh
