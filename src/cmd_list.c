@@ -3,7 +3,10 @@
  *
  * Walk the local DB and print one "<name> <version>" line per
  * installed package, sorted lexicographically (the DB hands them back
- * already sorted).
+ * already sorted). The directory name is "<name>-<version>", which is
+ * ambiguous when either part contains dashes; the manifest recorded in
+ * the entry is the authority. Fall back to a last-dash split only when
+ * that manifest is missing or unreadable.
  */
 
 #include "common.h"
@@ -41,16 +44,28 @@ int cmd_list(int argc, char **argv)
 		return 1;
 	}
 	for (i = 0; i < n; i++) {
-		/* DB hands us "<name>-<version>"; split at the last '-'
-		 * for display. */
-		const char *combo = names[i];
-		const char *dash = strrchr(combo, '-');
-		if (dash && dash != combo) {
-			printf("%.*s %s\n",
-			       (int)(dash - combo), combo,
-			       dash + 1);
-		} else {
-			printf("%s\n", combo);
+		char *name = NULL;
+		char *version = NULL;
+
+		if (ftr_db_entry_identity(names[i], &name, &version) == 0) {
+			printf("%s %s\n", name, version);
+			free(name);
+			free(version);
+			continue;
+		}
+
+		/* Corrupt/missing manifest: fall back to the directory
+		 * name rather than hiding the entry. */
+		{
+			const char *combo = names[i];
+			const char *dash = strrchr(combo, '-');
+			if (dash && dash != combo) {
+				printf("%.*s %s\n",
+				       (int)(dash - combo), combo,
+				       dash + 1);
+			} else {
+				printf("%s\n", combo);
+			}
 		}
 	}
 	for (i = 0; i < n; i++) {

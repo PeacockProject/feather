@@ -225,6 +225,101 @@ int copy_file(const char *src, const char *dst)
 }
 
 /* ---------------------------------------------------------------- *
+ * copy_file_atomic
+ *
+ * Write to <dst>.XXXXXX in the same directory, then rename over dst.
+ * rename(2) replaces the directory entry, so a running executable at
+ * dst keeps its old inode instead of returning ETXTBSY. The temp file
+ * is always cleaned up on failure.
+ * ---------------------------------------------------------------- */
+
+int copy_file_atomic(const char *src, const char *dst)
+{
+	int in_fd = -1;
+	int out_fd = -1;
+	int rc = -1;
+	int saved = 0;
+	struct stat st;
+	char buf[8192];
+	char *tmp = NULL;
+	size_t tmp_len;
+	ssize_t n;
+
+	in_fd = open(src, O_RDONLY);
+	if (in_fd < 0) {
+		return -1;
+	}
+	if (fstat(in_fd, &st) != 0) {
+		saved = errno;
+		goto out;
+	}
+
+	tmp_len = strlen(dst) + sizeof(".XXXXXX");
+	tmp = malloc(tmp_len);
+	if (!tmp) {
+		saved = ENOMEM;
+		goto out;
+	}
+	(void)snprintf(tmp, tmp_len, "%s.XXXXXX", dst);
+
+	out_fd = mkstemp(tmp);
+	if (out_fd < 0) {
+		saved = errno;
+		goto out;
+	}
+	if (fchmod(out_fd, st.st_mode & 0777) != 0) {
+		saved = errno;
+		goto out;
+	}
+	while ((n = read(in_fd, buf, sizeof(buf))) > 0) {
+		ssize_t off = 0;
+		while (off < n) {
+			ssize_t w = write(out_fd, buf + off,
+			                  (size_t)(n - off));
+			if (w < 0) {
+				if (errno == EINTR) {
+					continue;
+				}
+				saved = errno;
+				goto out;
+			}
+			off += w;
+		}
+	}
+	if (n < 0) {
+		saved = errno;
+		goto out;
+	}
+	if (close(out_fd) != 0) {
+		saved = errno;
+		out_fd = -1;
+		goto out;
+	}
+	out_fd = -1;
+	if (rename(tmp, dst) != 0) {
+		saved = errno;
+		goto out;
+	}
+	rc = 0;
+
+out:
+	if (in_fd >= 0) {
+		close(in_fd);
+	}
+	if (out_fd >= 0) {
+		close(out_fd);
+	}
+	if (rc != 0) {
+		if (tmp) {
+			(void)unlink(tmp);
+		}
+		errno = saved;
+	}
+	free(tmp);
+	return rc;
+}
+
+/* ---------------------------------------------------------------- *
  * copy_tree
  * ---------------------------------------------------------------- */
 

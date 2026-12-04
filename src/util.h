@@ -28,6 +28,13 @@ int rm_rf(const char *path);
  * mode. Truncates dst if it exists. Returns 0 / -1. */
 int copy_file(const char *src, const char *dst);
 
+/* Copy one regular file from src to dst by writing a temporary file
+ * in dst's directory and rename(2)ing it into place. This preserves
+ * the source's mode and lets an install replace a running executable
+ * (rename swaps the directory entry instead of opening the busy inode
+ * with O_TRUNC). Returns 0 / -1. */
+int copy_file_atomic(const char *src, const char *dst);
+
 /* Recursively copy a directory tree. Creates `dst` if needed.
  * Handles regular files, directories, and symlinks. Returns 0 / -1. */
 int copy_tree(const char *src, const char *dst);

@@ -14,9 +14,15 @@
 
 /* ---------------------------------------------------------------- *
  * Version
+ *
+ * The Makefile injects -DFTR_VERSION from the repository's VERSION
+ * file. The fallback keeps ad-hoc compiler invocations building; it
+ * is never what a release binary reports.
  * ---------------------------------------------------------------- */
 
-#define FTR_VERSION "0.1.0-skeleton"
+#ifndef FTR_VERSION
+#define FTR_VERSION "unknown"
+#endif
 
 /* ---------------------------------------------------------------- *
  * Filesystem namespaces owned by feather.

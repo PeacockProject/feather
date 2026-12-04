@@ -56,6 +56,14 @@ int ftr_db_record(const char *name, const char *version,
  * On empty DB sets *names_out = NULL, *n_out = 0, returns 0. */
 int ftr_db_list(char ***names_out, size_t *n_out);
 
+/* Resolve one DB directory name ("<name>-<version>") through the
+ * manifest recorded inside it. On success *name_out and *version_out
+ * are freshly allocated; the caller frees both. Returns 0, or -1 when
+ * the entry or its manifest is unreadable (callers may fall back to
+ * parsing the directory name). */
+int ftr_db_entry_identity(const char *entry,
+                          char **name_out, char **version_out);
+
 /* Resolve a name (no version) to its latest installed version, or
  * NULL if not installed. Caller frees the returned string. */
 char *ftr_db_find_version(const char *name);

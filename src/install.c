@@ -276,7 +276,10 @@ static int walk_overlay(const char *files_root, const char *suffix,
 			return -1;
 		}
 	} else if (S_ISREG(st.st_mode)) {
-		if (copy_file(src, dst) != 0) {
+		/* Atomic replace: the destination may be a running ftr or
+		 * ftr-agent (self-upgrade), which O_TRUNC would reject with
+		 * ETXTBSY. */
+		if (copy_file_atomic(src, dst) != 0) {
 			err_log("install: cannot copy '%s' -> '%s': %s",
 			        src, dst, strerror(errno));
 			free(src); free(dst);

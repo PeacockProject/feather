@@ -14,7 +14,7 @@
 set -eu
 
 FTR="${FTR:-./ftr}"
-EXPECTED_VERSION="0.1.0-skeleton"
+EXPECTED_VERSION=$(cat VERSION 2>/dev/null || echo unknown)
 SUBCMDS="install remove sync upgrade search info list files flavor"
 
 if [ ! -x "$FTR" ]; then

@@ -287,6 +287,53 @@ oom:
 	return -1;
 }
 
+int ftr_db_entry_identity(const char *entry,
+                          char **name_out, char **version_out)
+{
+	char *local = NULL;
+	char *dir = NULL;
+	char *manifest = NULL;
+	ftr_manifest m;
+	char err[256];
+	int rc = -1;
+
+	*name_out = NULL;
+	*version_out = NULL;
+	memset(&m, 0, sizeof(m));
+
+	local = db_local_dir();
+	if (!local) {
+		return -1;
+	}
+	dir = path_join(2, local, entry);
+	free(local);
+	if (!dir) {
+		return -1;
+	}
+	manifest = path_join(2, dir, "manifest.toml");
+	free(dir);
+	if (!manifest) {
+		return -1;
+	}
+	if (ftr_manifest_load(manifest, &m, err, sizeof(err)) == 0) {
+		if (m.name && m.version) {
+			*name_out = strdup(m.name);
+			*version_out = strdup(m.version);
+			if (*name_out && *version_out) {
+				rc = 0;
+			} else {
+				free(*name_out);
+				free(*version_out);
+				*name_out = NULL;
+				*version_out = NULL;
+			}
+		}
+		ftr_manifest_free(&m);
+	}
+	free(manifest);
+	return rc;
+}
+
 /*
  * Return the version recorded in `entry` when its manifest names `name`,
  * or NULL. The entry directory is <name>-<version>, which is ambiguous

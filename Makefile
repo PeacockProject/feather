@@ -26,6 +26,10 @@ CSTD    ?= -std=c99
 WARNS   := -Wall -Wextra -Werror -pedantic
 CFLAGS  ?= -O2
 CFLAGS  += $(CSTD) $(WARNS)
+# The release version lives in ./VERSION and is compiled in, so
+# `ftr --version` can never drift from the package version again.
+VERSION := $(shell cat VERSION 2>/dev/null || echo unknown)
+CFLAGS  += -DFTR_VERSION='"$(VERSION)"'
 LDFLAGS ?= -static
 
 SRC := \
@@ -149,4 +153,6 @@ test: build tools/gen-keypair tools/ftr-sign
 	./tests/phase11_name_prefix.sh
 	./tests/phase12_root_relative_db.sh
 	./tests/phase13_flavor.sh
+	./tests/phase14_list_identity.sh
+	./tests/phase15_atomic_copy.sh
 	./tests/agent_basic.sh
